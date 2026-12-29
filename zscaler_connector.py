@@ -126,16 +126,24 @@ class ZscalerConnector(BaseConnector):
         if parameter is not None:
             try:
                 if not float(parameter).is_integer():
-                    return action_result.set_status(phantom.APP_ERROR, ZSCALER_VALID_INTEGER_MSG.format(param=key)), None
+                    return action_result.set_status(
+                        phantom.APP_ERROR, ZSCALER_VALID_INTEGER_MSG.format(param=key)
+                    ), None
 
                 parameter = int(parameter)
             except Exception:
-                return action_result.set_status(phantom.APP_ERROR, ZSCALER_VALID_INTEGER_MSG.format(param=key)), None
+                return action_result.set_status(
+                    phantom.APP_ERROR, ZSCALER_VALID_INTEGER_MSG.format(param=key)
+                ), None
 
             if parameter < 0:
-                return action_result.set_status(phantom.APP_ERROR, ZSCALER_NON_NEGATIVE_INTEGER_MSG.format(param=key)), None
+                return action_result.set_status(
+                    phantom.APP_ERROR, ZSCALER_NON_NEGATIVE_INTEGER_MSG.format(param=key)
+                ), None
             if not allow_zero and parameter == 0:
-                return action_result.set_status(phantom.APP_ERROR, ZSCALER_POSITIVE_INTEGER_MSG.format(param=key)), None
+                return action_result.set_status(
+                    phantom.APP_ERROR, ZSCALER_POSITIVE_INTEGER_MSG.format(param=key)
+                ), None
 
         return phantom.APP_SUCCESS, parameter
 
@@ -144,7 +152,8 @@ class ZscalerConnector(BaseConnector):
             return RetVal(phantom.APP_SUCCESS, {})
         return RetVal(
             action_result.set_status(
-                phantom.APP_ERROR, f"Status code : {response.status_code}. Empty response and no information in the header"
+                phantom.APP_ERROR,
+                f"Status code : {response.status_code}. Empty response and no information in the header",
             ),
             None,
         )
@@ -168,9 +177,7 @@ class ZscalerConnector(BaseConnector):
 
         err_text = err_text
 
-        msg = (
-            "Please check the asset configuration parameters (the base_url should not end with /api/v1 e.g. https://zsapi.zscaler_instance.net)."
-        )
+        msg = "Please check the asset configuration parameters (the base_url should not end with /api/v1 e.g. https://zsapi.zscaler_instance.net)."
 
         if len(err_text) <= 500:
             msg += f"Status Code: {status_code}. Data from server:\n{err_text}\n"
@@ -184,7 +191,10 @@ class ZscalerConnector(BaseConnector):
             resp_json = r.json()
         except Exception as e:
             return RetVal(
-                action_result.set_status(phantom.APP_ERROR, f"Unable to parse JSON response. Error: {self._get_err_msg_from_exception(e)}"),
+                action_result.set_status(
+                    phantom.APP_ERROR,
+                    f"Unable to parse JSON response. Error: {self._get_err_msg_from_exception(e)}",
+                ),
                 None,
             )
 
@@ -196,7 +206,9 @@ class ZscalerConnector(BaseConnector):
         try:
             msg = resp_json["message"]
         except Exception:
-            msg = "Error from server. Status Code: {} Data from server: {}".format(r.status_code, r.text.replace("{", "{{").replace("}", "}}"))
+            msg = "Error from server. Status Code: {} Data from server: {}".format(
+                r.status_code, r.text.replace("{", "{{").replace("}", "}}")
+            )
         return RetVal(action_result.set_status(phantom.APP_ERROR, msg), None)
 
     def _process_response(self, r, action_result):
@@ -250,7 +262,15 @@ class ZscalerConnector(BaseConnector):
         return True
 
     def _make_rest_call(
-        self, endpoint, action_result, headers=None, params=None, data=None, method="get", use_json=True, timeout=ZSCALER_DEFAULT_TIMEOUT
+        self,
+        endpoint,
+        action_result,
+        headers=None,
+        params=None,
+        data=None,
+        method="get",
+        use_json=True,
+        timeout=ZSCALER_DEFAULT_TIMEOUT,
     ):
         resp_json = None
 
@@ -263,7 +283,9 @@ class ZscalerConnector(BaseConnector):
         try:
             request_func = getattr(requests, method)
         except AttributeError:
-            return RetVal(action_result.set_status(phantom.APP_ERROR, f"Invalid method: {method}"), resp_json)
+            return RetVal(
+                action_result.set_status(phantom.APP_ERROR, f"Invalid method: {method}"), resp_json
+            )
 
         # Create a URL to connect to
         url = f"{self._base_url}{endpoint}"
@@ -275,7 +297,12 @@ class ZscalerConnector(BaseConnector):
         except Exception as e:
             error_message = self._get_err_msg_from_exception(e)
             error_message = re.sub(ZSCALER_MATCH_REGEX, ZSCALER_REPLACE_REGEX, error_message)
-            return RetVal(action_result.set_status(phantom.APP_ERROR, f"Error Connecting to Zscaler server. {error_message}"), resp_json)
+            return RetVal(
+                action_result.set_status(
+                    phantom.APP_ERROR, f"Error Connecting to Zscaler server. {error_message}"
+                ),
+                resp_json,
+            )
 
         self._response = r
 
@@ -306,14 +333,18 @@ class ZscalerConnector(BaseConnector):
         if phantom.is_fail(ret_val):
             if self._response is None:
                 return ret_val, response
-            if self._response.status_code == 409 and self._retry_rest_call != 0:  # Lock not available
+            if (
+                self._response.status_code == 409 and self._retry_rest_call != 0
+            ):  # Lock not available
                 # This basically just means we need to try again
                 self.debug_print("Error 409: Lock not available")
                 self.send_progress("Error 409: Lock not available: Retrying in 1 second")
                 time.sleep(1)
                 self._retry_rest_call -= 1  # reduce the number of retries
                 return self._make_rest_call_helper(*args, **kwargs)
-            if self._response.status_code == 429 and self._retry_rest_call != 0:  # Rate limit exceeded
+            if (
+                self._response.status_code == 429 and self._retry_rest_call != 0
+            ):  # Rate limit exceeded
                 try:
                     retry_time = self._response.json()["Retry-After"]
                 except KeyError:
@@ -350,13 +381,22 @@ class ZscalerConnector(BaseConnector):
         except Exception:
             return self.set_status(phantom.APP_ERROR, "Error obfuscating API key")
 
-        body = {"apiKey": obf_api_key, "username": username, "password": password, "timestamp": timestamp}
+        body = {
+            "apiKey": obf_api_key,
+            "username": username,
+            "password": password,
+            "timestamp": timestamp,
+        }
 
         action_result = ActionResult()
-        ret_val, _ = self._make_rest_call_helper("/api/v1/authenticatedSession", action_result, data=body, method="post")
+        ret_val, _ = self._make_rest_call_helper(
+            "/api/v1/authenticatedSession", action_result, data=body, method="post"
+        )
         if phantom.is_fail(ret_val):
             self.debug_print(f"Error starting Zscaler session: {action_result.get_message()}")
-            return self.set_status(phantom.APP_ERROR, f"Error starting Zscaler session: {action_result.get_message()}")
+            return self.set_status(
+                phantom.APP_ERROR, f"Error starting Zscaler session: {action_result.get_message()}"
+            )
         else:
             self.save_progress("Successfully started Zscaler session")
             self._headers = {"cookie": self._response.headers["Set-Cookie"].split(";")[0].strip()}
@@ -366,7 +406,9 @@ class ZscalerConnector(BaseConnector):
         action_result = ActionResult()
         config = self.get_config()
         self._base_url = config["base_url"].rstrip("/")
-        ret_val, _response = self._make_rest_call_helper("/api/v1/authenticatedSession", action_result, method="delete")
+        ret_val, _response = self._make_rest_call_helper(
+            "/api/v1/authenticatedSession", action_result, method="delete"
+        )
 
         if phantom.is_fail(ret_val):
             self.debug_print("Deleting the authenticated session failed on the ZScaler server.")
@@ -381,7 +423,9 @@ class ZscalerConnector(BaseConnector):
         return self.set_status(phantom.APP_SUCCESS)
 
     def _activate_config(self, action_result):
-        ret_val, _response = self._make_rest_call_helper("/api/v1/status/activate", action_result, method="post")
+        ret_val, _response = self._make_rest_call_helper(
+            "/api/v1/status/activate", action_result, method="post"
+        )
         if phantom.is_fail(ret_val):
             return action_result.set_status(
                 phantom.APP_ERROR,
@@ -424,7 +468,11 @@ class ZscalerConnector(BaseConnector):
         params = {"action": action}
         data = {"blacklistUrls": filtered_endpoints}
         ret_val, _response = self._make_rest_call_helper(
-            "/api/v1/security/advanced/blacklistUrls", action_result, params=params, data=data, method="post"
+            "/api/v1/security/advanced/blacklistUrls",
+            action_result,
+            params=params,
+            data=data,
+            method="post",
         )
         if phantom.is_fail(ret_val) and self._response.status_code != 204:
             return ret_val
@@ -463,7 +511,9 @@ class ZscalerConnector(BaseConnector):
             to_add_endpoints = list(set(self._allowlist) - set(filtered_endpoints))
 
         data = {"whitelistUrls": to_add_endpoints}
-        ret_val, response = self._make_rest_call_helper("/api/v1/security", action_result, data=data, method="put")
+        ret_val, response = self._make_rest_call_helper(
+            "/api/v1/security", action_result, data=data, method="put"
+        )
         if phantom.is_fail(ret_val):
             return ret_val
 
@@ -506,7 +556,9 @@ class ZscalerConnector(BaseConnector):
         return self._filter_endpoints(action_result, endpoints, urls, action, "Category")
 
     def _amend_category(self, action_result, endpoints, category, action):
-        ret_val, filtered_endpoints = self._check_category(action_result, endpoints, category, action)
+        ret_val, filtered_endpoints = self._check_category(
+            action_result, endpoints, category, action
+        )
         if phantom.is_fail(ret_val) or filtered_endpoints is None:
             return ret_val
 
@@ -514,13 +566,20 @@ class ZscalerConnector(BaseConnector):
 
         data = {
             "configuredName": self._category.get("configuredName"),
-            "keywordsRetainingParentCategory": self._category.get("keywordsRetainingParentCategory", []),
+            "keywordsRetainingParentCategory": self._category.get(
+                "keywordsRetainingParentCategory", []
+            ),
             "urls": [],
             "dbCategorizedUrls": filtered_endpoints,
         }
 
         ret_val, response = self._make_rest_call_helper(
-            "/api/v1/urlCategories/{}".format(self._category["id"]), action_result, data=data, method="put", params=params, timeout=None
+            "/api/v1/urlCategories/{}".format(self._category["id"]),
+            action_result,
+            data=data,
+            method="put",
+            params=params,
+            timeout=None,
         )
         if phantom.is_fail(ret_val):
             return ret_val
@@ -636,20 +695,32 @@ class ZscalerConnector(BaseConnector):
         if not endpoints:
             action_result.set_status(phantom.APP_ERROR, "Please provide valid list of URL(s)")
 
-        ret_val, response = self._make_rest_call_helper("/api/v1/urlLookup", action_result, data=endpoints, method="post")
+        ret_val, response = self._make_rest_call_helper(
+            "/api/v1/urlLookup", action_result, data=endpoints, method="post"
+        )
         if phantom.is_fail(ret_val):
             return ret_val
 
-        ret_val, blocklist_response = self._make_rest_call_helper("/api/v1/security/advanced", action_result, method="get")
+        ret_val, blocklist_response = self._make_rest_call_helper(
+            "/api/v1/security/advanced", action_result, method="get"
+        )
 
         if phantom.is_fail(ret_val):
             return ret_val
 
         for e in endpoints:
             if e in blocklist_response.get("blacklistUrls", []):
-                [response[i].update({"blocklisted": True}) for i, item in enumerate(response) if item["url"] == e]
+                [
+                    response[i].update({"blocklisted": True})
+                    for i, item in enumerate(response)
+                    if item["url"] == e
+                ]
             else:
-                [response[i].update({"blocklisted": False}) for i, item in enumerate(response) if item["url"] == e]
+                [
+                    response[i].update({"blocklisted": False})
+                    for i, item in enumerate(response)
+                    if item["url"] == e
+                ]
 
         action_result.update_data(response)
 
@@ -666,13 +737,19 @@ class ZscalerConnector(BaseConnector):
 
         file_hash = param["file_hash"]
 
-        ret_val, sandbox_report = self._make_rest_call_helper(f"/api/v1/sandbox/report/{file_hash}?details=full", action_result)
+        ret_val, sandbox_report = self._make_rest_call_helper(
+            f"/api/v1/sandbox/report/{file_hash}?details=full", action_result
+        )
 
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
-        if sandbox_report.get(ZSCALER_JSON_FULL_DETAILS) and ZSCLAER_ERR_MD5_UNKNOWN_MSG in sandbox_report.get(ZSCALER_JSON_FULL_DETAILS):
-            return action_result.set_status(phantom.APP_ERROR, sandbox_report.get(ZSCALER_JSON_FULL_DETAILS))
+        if sandbox_report.get(
+            ZSCALER_JSON_FULL_DETAILS
+        ) and ZSCLAER_ERR_MD5_UNKNOWN_MSG in sandbox_report.get(ZSCALER_JSON_FULL_DETAILS):
+            return action_result.set_status(
+                phantom.APP_ERROR, sandbox_report.get(ZSCALER_JSON_FULL_DETAILS)
+            )
 
         action_result.add_data(sandbox_report)
 
@@ -689,7 +766,8 @@ class ZscalerConnector(BaseConnector):
 
         if not (self._sandbox_api_token and self._sandbox_base_url):
             return action_result.set_status(
-                phantom.APP_ERROR, "Please provide ZScaler Sandbox Base URL and API token to submit the file to Sandbox"
+                phantom.APP_ERROR,
+                "Please provide ZScaler Sandbox Base URL and API token to submit the file to Sandbox",
             )
         self._base_url = self._sandbox_base_url
 
@@ -698,18 +776,25 @@ class ZscalerConnector(BaseConnector):
             _success, msg, file_info = phantom_rules.vault_info(vault_id=file_id)
             file_info = next(iter(file_info))
         except IndexError:
-            return action_result.set_status(phantom.APP_ERROR, "Vault file could not be found with supplied Vault ID")
+            return action_result.set_status(
+                phantom.APP_ERROR, "Vault file could not be found with supplied Vault ID"
+            )
         except Exception as e:
             err_msg = self._get_err_msg_from_exception(e)
             self.debug_print(f"Vault ID not valid. Error: {err_msg}")
             return action_result.set_status(phantom.APP_ERROR, "Vault ID not valid")
 
-        params = {"force": 1 if param.get("force", False) else 0, "api_token": self._sandbox_api_token}
+        params = {
+            "force": 1 if param.get("force", False) else 0,
+            "api_token": self._sandbox_api_token,
+        }
 
         with open(file_info.get("path"), "rb") as f:
             data = f.read()
 
-        ret_val, resp_json = self._make_rest_call_helper("/zscsb/submit", action_result, params=params, data=data, method="post", use_json=False)
+        ret_val, resp_json = self._make_rest_call_helper(
+            "/zscsb/submit", action_result, params=params, data=data, method="post", use_json=False
+        )
 
         if phantom.is_fail(ret_val):
             return action_result.get_status()
@@ -729,10 +814,14 @@ class ZscalerConnector(BaseConnector):
         else:
             if resp_json.get("message").lower() != resp_json.get("sandboxSubmission").lower():
                 msg = "Status Code: {}. Data from server: {}. {}.".format(
-                    resp_json.get("code"), resp_json.get("sandboxSubmission"), resp_json.get("message")
+                    resp_json.get("code"),
+                    resp_json.get("sandboxSubmission"),
+                    resp_json.get("message"),
                 )
             else:
-                msg = "Status Code: {}. Data from server: {}".format(resp_json.get("code"), resp_json.get("message"))
+                msg = "Status Code: {}. Data from server: {}".format(
+                    resp_json.get("code"), resp_json.get("message")
+                )
 
         return action_result.set_status(phantom.APP_SUCCESS, msg)
 
@@ -744,7 +833,9 @@ class ZscalerConnector(BaseConnector):
         """
 
         action_result = self.add_action_result(ActionResult(dict(param)))
-        ret_val, list_url_categories = self._make_rest_call_helper("/api/v1/urlCategories", action_result)
+        ret_val, list_url_categories = self._make_rest_call_helper(
+            "/api/v1/urlCategories", action_result
+        )
 
         if phantom.is_fail(ret_val):
             return action_result.get_status()
@@ -825,7 +916,9 @@ class ZscalerConnector(BaseConnector):
         """
 
         action_result = self.add_action_result(ActionResult(dict(param)))
-        ret_val, limit = self._validate_integer(action_result, param.get("limit", ZSCALER_MAX_PAGESIZE), ZSCALER_LIMIT_KEY)
+        ret_val, limit = self._validate_integer(
+            action_result, param.get("limit", ZSCALER_MAX_PAGESIZE), ZSCALER_LIMIT_KEY
+        )
         if phantom.is_fail(ret_val):
             return action_result.get_status()
         params = {}
@@ -836,7 +929,9 @@ class ZscalerConnector(BaseConnector):
                 params["pageSize"] = limit
             else:
                 params["pageSize"] = ZSCALER_MAX_PAGESIZE
-            ret_val, get_admin_users = self._make_rest_call_helper("/api/v1/adminUsers", action_result, params=params)
+            ret_val, get_admin_users = self._make_rest_call_helper(
+                "/api/v1/adminUsers", action_result, params=params
+            )
             if phantom.is_fail(ret_val):
                 return action_result.get_status()
             for admin_user in get_admin_users:
@@ -870,14 +965,23 @@ class ZscalerConnector(BaseConnector):
         if not param:
             return action_result.set_status(phantom.APP_ERROR, "No filters provided")
 
-        ret_val, limit = self._validate_integer(action_result, param.get("limit", ZSCALER_MAX_PAGESIZE), ZSCALER_LIMIT_KEY)
+        ret_val, limit = self._validate_integer(
+            action_result, param.get("limit", ZSCALER_MAX_PAGESIZE), ZSCALER_LIMIT_KEY
+        )
         if phantom.is_fail(ret_val):
             return action_result.get_status()
-        params = {"name": param.get("name"), "dept": param.get("dept"), "group": param.get("group"), "page": 1}
+        params = {
+            "name": param.get("name"),
+            "dept": param.get("dept"),
+            "group": param.get("group"),
+            "page": 1,
+        }
         users = []
         while True:
             params["pageSize"] = min(limit, ZSCALER_MAX_PAGESIZE)
-            ret_val, get_users = self._make_rest_call_helper("/api/v1/users", action_result, params=params, timeout=None)
+            ret_val, get_users = self._make_rest_call_helper(
+                "/api/v1/users", action_result, params=params, timeout=None
+            )
             if phantom.is_fail(ret_val):
                 return action_result.get_status()
             for user in get_users:
@@ -906,7 +1010,9 @@ class ZscalerConnector(BaseConnector):
         self.save_progress(f"In action handler for: {self.get_action_identifier()}")
 
         action_result = self.add_action_result(ActionResult(dict(param)))
-        ret_val, limit = self._validate_integer(action_result, param.get("limit", ZSCALER_MAX_PAGESIZE), ZSCALER_LIMIT_KEY)
+        ret_val, limit = self._validate_integer(
+            action_result, param.get("limit", ZSCALER_MAX_PAGESIZE), ZSCALER_LIMIT_KEY
+        )
         if phantom.is_fail(ret_val):
             return action_result.get_status()
         params = {"search": param.get("search")}
@@ -914,7 +1020,9 @@ class ZscalerConnector(BaseConnector):
         params["page"] = 1
         while True:
             params["pageSize"] = min(limit, ZSCALER_MAX_PAGESIZE)
-            ret_val, get_groups = self._make_rest_call_helper("/api/v1/groups", action_result, params=params)
+            ret_val, get_groups = self._make_rest_call_helper(
+                "/api/v1/groups", action_result, params=params
+            )
             if phantom.is_fail(ret_val):
                 return action_result.get_status()
             for group in get_groups:
@@ -949,10 +1057,14 @@ class ZscalerConnector(BaseConnector):
         ret_val, group_id = self._validate_integer(action_result, param["group_id"], "group_id")
         if phantom.is_fail(ret_val):
             return action_result.get_status()
-        ret_val, user_response = self._make_rest_call_helper(f"/api/v1/users/{user_id}", action_result)
+        ret_val, user_response = self._make_rest_call_helper(
+            f"/api/v1/users/{user_id}", action_result
+        )
         if phantom.is_fail(ret_val):
             return action_result.get_status()
-        ret_val, group_response = self._make_rest_call_helper(f"/api/v1/groups/{group_id}", action_result)
+        ret_val, group_response = self._make_rest_call_helper(
+            f"/api/v1/groups/{group_id}", action_result
+        )
         if phantom.is_fail(ret_val):
             return action_result.get_status()
         summary = action_result.update_summary({})
@@ -962,7 +1074,9 @@ class ZscalerConnector(BaseConnector):
             return action_result.set_status(phantom.APP_SUCCESS, "User already in group")
         user_response["groups"].append(group_response)
         data = user_response
-        ret_val, response = self._make_rest_call_helper(f"/api/v1/users/{user_id}", action_result, data=data, method="put")
+        ret_val, response = self._make_rest_call_helper(
+            f"/api/v1/users/{user_id}", action_result, data=data, method="put"
+        )
 
         if phantom.is_fail(ret_val):
             return action_result.get_status()
@@ -988,7 +1102,9 @@ class ZscalerConnector(BaseConnector):
         ret_val, group_id = self._validate_integer(action_result, param["group_id"], "group_id")
         if phantom.is_fail(ret_val):
             return action_result.get_status()
-        ret_val, user_response = self._make_rest_call_helper(f"/api/v1/users/{user_id}", action_result)
+        ret_val, user_response = self._make_rest_call_helper(
+            f"/api/v1/users/{user_id}", action_result
+        )
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
@@ -1003,7 +1119,9 @@ class ZscalerConnector(BaseConnector):
                 user_response["groups"].pop(index)
 
         data = user_response
-        ret_val, response = self._make_rest_call_helper(f"/api/v1/users/{user_id}", action_result, data=data, method="put")
+        ret_val, response = self._make_rest_call_helper(
+            f"/api/v1/users/{user_id}", action_result, data=data, method="put"
+        )
 
         if phantom.is_fail(ret_val):
             return action_result.get_status()
@@ -1089,9 +1207,13 @@ class ZscalerConnector(BaseConnector):
         try:
             data = json.loads(param.get("user", "{}"))
         except Exception as e:
-            return action_result.set_status(phantom.APP_ERROR, f"User object needs to be valid json: {e}")
+            return action_result.set_status(
+                phantom.APP_ERROR, f"User object needs to be valid json: {e}"
+            )
 
-        ret_val, response = self._make_rest_call_helper(f"/api/v1/users/{user_id}", action_result, data=data, method="put")
+        ret_val, response = self._make_rest_call_helper(
+            f"/api/v1/users/{user_id}", action_result, data=data, method="put"
+        )
 
         if phantom.is_fail(ret_val):
             return action_result.get_status()
@@ -1103,7 +1225,9 @@ class ZscalerConnector(BaseConnector):
         return action_result.set_status(phantom.APP_SUCCESS)
 
     def _get_category_details(self, id, action_result):
-        ret_val, response = self._make_rest_call_helper(f"/api/v1/urlCategories/{quote(str(id), safe='')}", action_result)
+        ret_val, response = self._make_rest_call_helper(
+            f"/api/v1/urlCategories/{quote(str(id), safe='')}", action_result
+        )
         if phantom.is_fail(ret_val):
             return action_result.get_status(), None
         return phantom.APP_SUCCESS, response
@@ -1120,7 +1244,10 @@ class ZscalerConnector(BaseConnector):
             cat_details["dbCategorizedUrls"] = new_parent_data
 
         ret_val, response = self._make_rest_call_helper(
-            f"/api/v1/urlCategories/{quote(str(category_id), safe='')}", action_result, data=cat_details, method="put"
+            f"/api/v1/urlCategories/{quote(str(category_id), safe='')}",
+            action_result,
+            data=cat_details,
+            method="put",
         )
         if phantom.is_fail(ret_val):
             return ret_val, response
@@ -1139,14 +1266,21 @@ class ZscalerConnector(BaseConnector):
         is_custom_category = category_details.get("customCategory", False)
 
         if not is_custom_category:
-            action_result.set_status(phantom.APP_ERROR, f"Category with {category_id} is a default category, which cannot be modified")
+            action_result.set_status(
+                phantom.APP_ERROR,
+                f"Category with {category_id} is a default category, which cannot be modified",
+            )
             return action_result.get_status()
 
         urls = param.get("urls", "")
         urls_list = [item.strip() for item in urls.split(",") if item.strip()]
         retaining_parent_category_url = param.get("retaining-parent-category-url", "")
-        parent_urls = [item.strip() for item in retaining_parent_category_url.split(",") if item.strip()]
-        ret_val, response = self._add_to_category(urls_list, parent_urls, category_details, category_id, action_result)
+        parent_urls = [
+            item.strip() for item in retaining_parent_category_url.split(",") if item.strip()
+        ]
+        ret_val, response = self._add_to_category(
+            urls_list, parent_urls, category_details, category_id, action_result
+        )
 
         if phantom.is_fail(ret_val):
             return action_result.get_status()
@@ -1169,8 +1303,12 @@ class ZscalerConnector(BaseConnector):
         ips = param.get("ips", "")
         ips_list = [item.strip() for item in ips.split(",") if item.strip()]
         retaining_parent_category_ip = param.get("retaining-parent-category-ip", "")
-        parent_ips = [item.strip() for item in retaining_parent_category_ip.split(",") if item.strip()]
-        ret_val, response = self._add_to_category(ips_list, parent_ips, category_details, category_id, action_result)
+        parent_ips = [
+            item.strip() for item in retaining_parent_category_ip.split(",") if item.strip()
+        ]
+        ret_val, response = self._add_to_category(
+            ips_list, parent_ips, category_details, category_id, action_result
+        )
 
         if phantom.is_fail(ret_val):
             return action_result.get_status()
@@ -1193,9 +1331,13 @@ class ZscalerConnector(BaseConnector):
         ips = param.get("ips", "")
         ips_to_remove = [item.strip() for item in ips.split(",") if item.strip()]
         retaining_parent_category_ips = param.get("retaining-parent-category-ip", "")
-        parent_ips_to_remove = [item.strip() for item in retaining_parent_category_ips.split(",") if item.strip()]
+        parent_ips_to_remove = [
+            item.strip() for item in retaining_parent_category_ips.split(",") if item.strip()
+        ]
 
-        ret_val, response = self._remove_from_category(ips_to_remove, parent_ips_to_remove, category_details, category_id, action_result)
+        ret_val, response = self._remove_from_category(
+            ips_to_remove, parent_ips_to_remove, category_details, category_id, action_result
+        )
 
         if phantom.is_fail(ret_val):
             return action_result.get_status()
@@ -1223,7 +1365,10 @@ class ZscalerConnector(BaseConnector):
         cat_details["dbCategorizedUrls"] = new_parent_data
 
         ret_val, response = self._make_rest_call_helper(
-            f"/api/v1/urlCategories/{quote(str(category_id), safe='')}", action_result, data=cat_details, method="put"
+            f"/api/v1/urlCategories/{quote(str(category_id), safe='')}",
+            action_result,
+            data=cat_details,
+            method="put",
         )
         if phantom.is_fail(ret_val):
             return ret_val, response
@@ -1242,9 +1387,13 @@ class ZscalerConnector(BaseConnector):
         urls = param.get("urls", "")
         urls_to_remove = [item.strip() for item in urls.split(",") if item.strip()]
         retaining_parent_category_url = param.get("retaining-parent-category-url", "")
-        parent_urls_to_remove = [item.strip() for item in retaining_parent_category_url.split(",") if item.strip()]
+        parent_urls_to_remove = [
+            item.strip() for item in retaining_parent_category_url.split(",") if item.strip()
+        ]
 
-        ret_val, response = self._remove_from_category(urls_to_remove, parent_urls_to_remove, category_details, category_id, action_result)
+        ret_val, response = self._remove_from_category(
+            urls_to_remove, parent_urls_to_remove, category_details, category_id, action_result
+        )
 
         if phantom.is_fail(ret_val):
             return action_result.get_status()
@@ -1284,7 +1433,9 @@ class ZscalerConnector(BaseConnector):
         if countries:
             data["countries"] = [item.strip() for item in countries.split(",")]
 
-        ret_val, response = self._make_rest_call_helper("/api/v1/ipDestinationGroups", action_result, data=data, method="post")
+        ret_val, response = self._make_rest_call_helper(
+            "/api/v1/ipDestinationGroups", action_result, data=data, method="post"
+        )
         if phantom.is_fail(ret_val):
             return action_result.get_status()
         ret_val = self._activate_config(action_result)
@@ -1297,8 +1448,12 @@ class ZscalerConnector(BaseConnector):
 
         return action_result.set_status(phantom.APP_SUCCESS)
 
-    def _get_destination_group(self, id, action_result, exclude_type=None, category_type=None, lite=False):
-        ret_val, response = self._make_rest_call_helper(f"/api/v1/ipDestinationGroups/{quote(str(id), safe='')}", action_result)
+    def _get_destination_group(
+        self, id, action_result, exclude_type=None, category_type=None, lite=False
+    ):
+        ret_val, response = self._make_rest_call_helper(
+            f"/api/v1/ipDestinationGroups/{quote(str(id), safe='')}", action_result
+        )
         if phantom.is_fail(ret_val):
             return action_result.get_status(), None
 
@@ -1321,7 +1476,9 @@ class ZscalerConnector(BaseConnector):
 
         while True:
             params["pageSize"] = min(limit, ZSCALER_MAX_PAGESIZE)
-            ret_val, get_groups = self._make_rest_call_helper("/api/v1" + endpoint, action_result, params=params)
+            ret_val, get_groups = self._make_rest_call_helper(
+                "/api/v1" + endpoint, action_result, params=params
+            )
             self.debug_print(f"get groups is {get_groups}")
             if phantom.is_fail(ret_val):
                 return action_result.get_status()
@@ -1365,7 +1522,9 @@ class ZscalerConnector(BaseConnector):
         self.debug_print(f"ip id list {ip_ids_lst}")
         if ip_ids_lst:
             for ip in ip_ids_lst:
-                ret_val, response = self._get_destination_group(ip, action_result, exclude_type, category_type, lite)
+                ret_val, response = self._get_destination_group(
+                    ip, action_result, exclude_type, category_type, lite
+                )
                 if phantom.is_fail(ret_val):
                     return action_result.get_status()
                 action_result.add_data(response)
@@ -1411,19 +1570,30 @@ class ZscalerConnector(BaseConnector):
             return action_result.get_status()
         group_resp["name"] = param.get("name", group_resp["name"])
         if param.get("addresses"):
-            new_addresses = [item.strip() for item in param.get("addresses", "").split(",") if item.strip()]
+            new_addresses = [
+                item.strip() for item in param.get("addresses", "").split(",") if item.strip()
+            ]
             group_resp["addresses"] = new_addresses
         group_resp["description"] = param.get("description", group_resp["description"])
         if param.get("ip_categories"):
-            new_ip_categories = [item.strip() for item in param.get("ip_categories", "").split(",") if item.strip()]
+            new_ip_categories = [
+                item.strip() for item in param.get("ip_categories", "").split(",") if item.strip()
+            ]
             group_resp["ipCategories"] = new_ip_categories
         if param.get("countries"):
-            new_countries = [item.strip() for item in param.get("countries", "").split(",") if item.strip()]
+            new_countries = [
+                item.strip() for item in param.get("countries", "").split(",") if item.strip()
+            ]
             group_resp["countries"] = new_countries
-        group_resp["isNonEditable"] = param.get("is_non_editable", group_resp.get("isNonEditable", False))
+        group_resp["isNonEditable"] = param.get(
+            "is_non_editable", group_resp.get("isNonEditable", False)
+        )
 
         ret_val, response = self._make_rest_call_helper(
-            f"/api/v1/ipDestinationGroups/{quote(str(group_id), safe='')}", action_result, data=group_resp, method="put"
+            f"/api/v1/ipDestinationGroups/{quote(str(group_id), safe='')}",
+            action_result,
+            data=group_resp,
+            method="put",
         )
         if phantom.is_fail(ret_val):
             return action_result.get_status()
@@ -1451,7 +1621,9 @@ class ZscalerConnector(BaseConnector):
 
         for group_id in list_group_ids:
             ret_val, _response = self._make_rest_call_helper(
-                f"/api/v1/ipDestinationGroups/{quote(str(group_id), safe='')}", action_result, method="delete"
+                f"/api/v1/ipDestinationGroups/{quote(str(group_id), safe='')}",
+                action_result,
+                method="delete",
             )
             if phantom.is_fail(ret_val):
                 return action_result.get_status()
@@ -1678,7 +1850,9 @@ if __name__ == "__main__":
     argparser.add_argument("input_test_json", help="Input Test JSON file")
     argparser.add_argument("-u", "--username", help="username", required=False)
     argparser.add_argument("-p", "--password", help="password", required=False)
-    argparser.add_argument("-v", "--verify", action="store_true", help="verify", required=False, default=False)
+    argparser.add_argument(
+        "-v", "--verify", action="store_true", help="verify", required=False, default=False
+    )
 
     args = argparser.parse_args()
     verify = args.verify
@@ -1690,11 +1864,21 @@ if __name__ == "__main__":
             print("Accessing the Login page")
             r = requests.get(login_url, verify=verify, timeout=ZSCALER_DEFAULT_TIMEOUT)
             csrftoken = r.cookies["csrftoken"]
-            data = {"username": args.username, "password": args.password, "csrfmiddlewaretoken": csrftoken}
+            data = {
+                "username": args.username,
+                "password": args.password,
+                "csrfmiddlewaretoken": csrftoken,
+            }
             headers = {"Cookie": f"csrftoken={csrftoken}", "Referer": login_url}
 
             print("Logging into Platform to get the session id")
-            r2 = requests.post(login_url, verify=verify, data=data, headers=headers, timeout=ZSCALER_DEFAULT_TIMEOUT)
+            r2 = requests.post(
+                login_url,
+                verify=verify,
+                data=data,
+                headers=headers,
+                timeout=ZSCALER_DEFAULT_TIMEOUT,
+            )
             session_id = r2.cookies["sessionid"]
 
         except Exception as e:
