@@ -30,7 +30,7 @@ from bs4 import BeautifulSoup
 from phantom.action_result import ActionResult
 from phantom.base_connector import BaseConnector
 
-from zscaler_consts import *
+import zscaler_consts as consts
 
 
 def _filter_denylist_by_query(query, blocklist):
@@ -93,7 +93,7 @@ class ZscalerConnector(BaseConnector):
         """
 
         err_code = None
-        err_msg = ZSCALER_ERR_MSG_UNAVAILABLE
+        err_msg = consts.ZSCALER_ERR_MSG_UNAVAILABLE
 
         self.error_print("Error occurred: ", e)
         try:
@@ -127,22 +127,22 @@ class ZscalerConnector(BaseConnector):
             try:
                 if not float(parameter).is_integer():
                     return action_result.set_status(
-                        phantom.APP_ERROR, ZSCALER_VALID_INTEGER_MSG.format(param=key)
+                        phantom.APP_ERROR, consts.ZSCALER_VALID_INTEGER_MSG.format(param=key)
                     ), None
 
                 parameter = int(parameter)
             except Exception:
                 return action_result.set_status(
-                    phantom.APP_ERROR, ZSCALER_VALID_INTEGER_MSG.format(param=key)
+                    phantom.APP_ERROR, consts.ZSCALER_VALID_INTEGER_MSG.format(param=key)
                 ), None
 
             if parameter < 0:
                 return action_result.set_status(
-                    phantom.APP_ERROR, ZSCALER_NON_NEGATIVE_INTEGER_MSG.format(param=key)
+                    phantom.APP_ERROR, consts.ZSCALER_NON_NEGATIVE_INTEGER_MSG.format(param=key)
                 ), None
             if not allow_zero and parameter == 0:
                 return action_result.set_status(
-                    phantom.APP_ERROR, ZSCALER_POSITIVE_INTEGER_MSG.format(param=key)
+                    phantom.APP_ERROR, consts.ZSCALER_POSITIVE_INTEGER_MSG.format(param=key)
                 ), None
 
         return phantom.APP_SUCCESS, parameter
@@ -270,7 +270,7 @@ class ZscalerConnector(BaseConnector):
         data=None,
         method="get",
         use_json=True,
-        timeout=ZSCALER_DEFAULT_TIMEOUT,
+        timeout=consts.ZSCALER_DEFAULT_TIMEOUT,
     ):
         resp_json = None
 
@@ -296,7 +296,9 @@ class ZscalerConnector(BaseConnector):
                 r = request_func(url, data=data, headers=headers, params=params, timeout=timeout)
         except Exception as e:
             error_message = self._get_err_msg_from_exception(e)
-            error_message = re.sub(ZSCALER_MATCH_REGEX, ZSCALER_REPLACE_REGEX, error_message)
+            error_message = re.sub(
+                consts.ZSCALER_MATCH_REGEX, consts.ZSCALER_REPLACE_REGEX, error_message
+            )
             return RetVal(
                 action_result.set_status(
                     phantom.APP_ERROR, f"Error Connecting to Zscaler server. {error_message}"
@@ -322,7 +324,7 @@ class ZscalerConnector(BaseConnector):
 
         if seconds < 0:
             return None
-        return min(seconds, ZSCALER_MAX_RETRY_WAIT_SECONDS)
+        return min(seconds, consts.ZSCALER_MAX_RETRY_WAIT_SECONDS)
 
     def _make_rest_call_helper(self, *args, **kwargs):
         # There are two rate limits
@@ -745,15 +747,17 @@ class ZscalerConnector(BaseConnector):
             return action_result.get_status()
 
         if sandbox_report.get(
-            ZSCALER_JSON_FULL_DETAILS
-        ) and ZSCLAER_ERR_MD5_UNKNOWN_MSG in sandbox_report.get(ZSCALER_JSON_FULL_DETAILS):
+            consts.ZSCALER_JSON_FULL_DETAILS
+        ) and consts.ZSCLAER_ERR_MD5_UNKNOWN_MSG in sandbox_report.get(
+            consts.ZSCALER_JSON_FULL_DETAILS
+        ):
             return action_result.set_status(
-                phantom.APP_ERROR, sandbox_report.get(ZSCALER_JSON_FULL_DETAILS)
+                phantom.APP_ERROR, sandbox_report.get(consts.ZSCALER_JSON_FULL_DETAILS)
             )
 
         action_result.add_data(sandbox_report)
 
-        return action_result.set_status(phantom.APP_SUCCESS, ZSCALER_SANDBOX_GET_REPORT_MSG)
+        return action_result.set_status(phantom.APP_SUCCESS, consts.ZSCALER_SANDBOX_GET_REPORT_MSG)
 
     def _handle_submit_file(self, param):
         """
@@ -810,7 +814,7 @@ class ZscalerConnector(BaseConnector):
         action_result.add_data(resp_json)
 
         if resp_json.get("message") == "/submit response OK":
-            msg = ZSCALER_SANDBOX_SUBMIT_FILE_MSG
+            msg = consts.ZSCALER_SANDBOX_SUBMIT_FILE_MSG
         else:
             if resp_json.get("message").lower() != resp_json.get("sandboxSubmission").lower():
                 msg = "Status Code: {}. Data from server: {}. {}.".format(
@@ -917,7 +921,7 @@ class ZscalerConnector(BaseConnector):
 
         action_result = self.add_action_result(ActionResult(dict(param)))
         ret_val, limit = self._validate_integer(
-            action_result, param.get("limit", ZSCALER_MAX_PAGESIZE), ZSCALER_LIMIT_KEY
+            action_result, param.get("limit", consts.ZSCALER_MAX_PAGESIZE), consts.ZSCALER_LIMIT_KEY
         )
         if phantom.is_fail(ret_val):
             return action_result.get_status()
@@ -925,10 +929,10 @@ class ZscalerConnector(BaseConnector):
         admin_users = []
         params["page"] = 1
         while True:
-            if limit < ZSCALER_MAX_PAGESIZE:
+            if limit < consts.ZSCALER_MAX_PAGESIZE:
                 params["pageSize"] = limit
             else:
-                params["pageSize"] = ZSCALER_MAX_PAGESIZE
+                params["pageSize"] = consts.ZSCALER_MAX_PAGESIZE
             ret_val, get_admin_users = self._make_rest_call_helper(
                 "/api/v1/adminUsers", action_result, params=params
             )
@@ -966,7 +970,7 @@ class ZscalerConnector(BaseConnector):
             return action_result.set_status(phantom.APP_ERROR, "No filters provided")
 
         ret_val, limit = self._validate_integer(
-            action_result, param.get("limit", ZSCALER_MAX_PAGESIZE), ZSCALER_LIMIT_KEY
+            action_result, param.get("limit", consts.ZSCALER_MAX_PAGESIZE), consts.ZSCALER_LIMIT_KEY
         )
         if phantom.is_fail(ret_val):
             return action_result.get_status()
@@ -978,7 +982,7 @@ class ZscalerConnector(BaseConnector):
         }
         users = []
         while True:
-            params["pageSize"] = min(limit, ZSCALER_MAX_PAGESIZE)
+            params["pageSize"] = min(limit, consts.ZSCALER_MAX_PAGESIZE)
             ret_val, get_users = self._make_rest_call_helper(
                 "/api/v1/users", action_result, params=params, timeout=None
             )
@@ -1011,7 +1015,7 @@ class ZscalerConnector(BaseConnector):
 
         action_result = self.add_action_result(ActionResult(dict(param)))
         ret_val, limit = self._validate_integer(
-            action_result, param.get("limit", ZSCALER_MAX_PAGESIZE), ZSCALER_LIMIT_KEY
+            action_result, param.get("limit", consts.ZSCALER_MAX_PAGESIZE), consts.ZSCALER_LIMIT_KEY
         )
         if phantom.is_fail(ret_val):
             return action_result.get_status()
@@ -1019,7 +1023,7 @@ class ZscalerConnector(BaseConnector):
         groups = []
         params["page"] = 1
         while True:
-            params["pageSize"] = min(limit, ZSCALER_MAX_PAGESIZE)
+            params["pageSize"] = min(limit, consts.ZSCALER_MAX_PAGESIZE)
             ret_val, get_groups = self._make_rest_call_helper(
                 "/api/v1/groups", action_result, params=params
             )
@@ -1475,7 +1479,7 @@ class ZscalerConnector(BaseConnector):
         limit = params["pageSize"]
 
         while True:
-            params["pageSize"] = min(limit, ZSCALER_MAX_PAGESIZE)
+            params["pageSize"] = min(limit, consts.ZSCALER_MAX_PAGESIZE)
             ret_val, get_groups = self._make_rest_call_helper(
                 "/api/v1" + endpoint, action_result, params=params
             )
@@ -1862,7 +1866,7 @@ if __name__ == "__main__":
         login_url = BaseConnector._get_phantom_base_url() + "login"
         try:
             print("Accessing the Login page")
-            r = requests.get(login_url, verify=verify, timeout=ZSCALER_DEFAULT_TIMEOUT)
+            r = requests.get(login_url, verify=verify, timeout=consts.ZSCALER_DEFAULT_TIMEOUT)
             csrftoken = r.cookies["csrftoken"]
             data = {
                 "username": args.username,
@@ -1877,7 +1881,7 @@ if __name__ == "__main__":
                 verify=verify,
                 data=data,
                 headers=headers,
-                timeout=ZSCALER_DEFAULT_TIMEOUT,
+                timeout=consts.ZSCALER_DEFAULT_TIMEOUT,
             )
             session_id = r2.cookies["sessionid"]
 
