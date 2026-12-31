@@ -4,7 +4,7 @@ Publisher: Splunk <br>
 Connector Version: 3.0.4 <br>
 Product Vendor: Zscaler <br>
 Product Name: Zscaler <br>
-Minimum Product Version: 6.2.2
+Minimum Product Version: 7.0.0
 
 This app implements containment and investigative actions on Zscaler
 
