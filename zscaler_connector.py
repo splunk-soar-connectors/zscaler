@@ -1,4 +1,4 @@
-# File: zscaler_connector.py
+# This source file is zscaler_connector.py.
 #
 # Copyright (c) 2017-2026 Splunk Inc.
 #
@@ -1547,7 +1547,6 @@ class ZscalerConnector(BaseConnector):
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
-        # action_result.add_data(destination_groups)
         summary = action_result.update_summary({})
         summary["message"] = "Destination groups retrieved"
         return action_result.set_status(phantom.APP_SUCCESS)

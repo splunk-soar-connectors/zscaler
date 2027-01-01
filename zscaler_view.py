@@ -1,4 +1,4 @@
-# File: zscaler_view.py
+# This source file is zscaler_view.py.
 #
 # Copyright (c) 2017-2026 Splunk Inc.
 #
